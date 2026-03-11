@@ -1,101 +1,71 @@
 import torch
 import random
-from torch.utils.data import Dataset, DataLoader
 
-class ToyDataset(Dataset):
-    def __init__(self, data, labels):
-        self.data = torch.tensor(data, dtype=torch.long)
-        self.labels = torch.tensor(labels, dtype=torch.long)
-        
-    def __len__(self):
-        return len(self.data)
-        
-    def __getitem__(self, idx):
-        return self.data[idx], self.labels[idx]
-
-def generate_modulo_math(num_samples=10000, modulo=12):
+def generate_modulo_math_dataset(num_samples=10000, mod_base=12):
     """
-    Expert 1: Modulo Arithmetic (Clock Math)
-    Inputs: [A, B] -> Output: (A + B) % 12
-    Vocabulary: 0-11
+    Expert 1: Modulo Arithmetic (e.g., Clock Math)
+    Inputs: [A, B] -> Output: (A + B) % mod_base
+    Returns X (inputs), Y (labels)
     """
-    data = []
-    labels = []
-    for _ in range(num_samples):
-        a = random.randint(0, modulo - 1)
-        b = random.randint(0, modulo - 1)
-        data.append([a, b])
-        labels.append((a + b) % modulo)
-    return ToyDataset(data, labels), modulo
-
-def generate_caesar_cipher(num_samples=10000):
-    """
-    Expert 2: Caesar Cipher
-    Inputs: [Letter_Idx, Shift] -> Output: (Letter_Idx + Shift) % 26
-    Vocabulary: 0-25 (letters) + 0-25 (shifts)
-    """
-    data = []
-    labels = []
-    for _ in range(num_samples):
-        letter = random.randint(0, 25)
-        shift = random.randint(0, 25)
-        data.append([letter, shift])
-        labels.append((letter + shift) % 26)
-    return ToyDataset(data, labels), 26
-
-def generate_sequence_reversal(num_samples=10000, seq_len=5, vocab_size=10):
-    """
-    Expert 3: Sequence Reversal
-    Inputs: [n1, n2, n3, n4, n5] -> Output is evaluating the last token of the reversed sequence (n1)
-    (We simplify this to just predicting the 1st element of the input sequence to keep the 
-    architecture of predicting a single label standard across our experts)
-    """
-    data = []
-    labels = []
-    for _ in range(num_samples):
-        seq = [random.randint(0, vocab_size - 1) for _ in range(seq_len)]
-        data.append(seq)
-        labels.append(seq[0]) # The last token of a reversed sequence is the first token
-    return ToyDataset(data, labels), vocab_size
-
-def generate_bracket_matcher(num_samples=10000, max_len=8):
-    """
-    Expert 4: Dyck Language (Bracket Matching)
-    Inputs: Sequence of 0s '(' and 1s ')' padded with 2s.
-    Output: 1 if balanced, 0 if unbalanced.
-    Vocabulary: 0, 1, 2 (padding)
-    """
-    data = []
-    labels = []
+    X = torch.zeros((num_samples, 2), dtype=torch.long)
+    Y = torch.zeros((num_samples,), dtype=torch.long)
     
-    def is_balanced(s):
+    for i in range(num_samples):
+        a = random.randint(0, mod_base - 1)
+        b = random.randint(0, mod_base - 1)
+        X[i, 0] = a
+        X[i, 1] = b
+        Y[i] = (a + b) % mod_base
+        
+    return X, Y
+
+def generate_sequence_reversal_dataset(num_samples=10000, seq_len=5, vocab_size=20):
+    """
+    Expert 2: Sequence Reversal (Spatial/Positional Logic)
+    Inputs: [a, b, c, d, e] -> Output: [e, d, c, b, a]
+    """
+    X = torch.zeros((num_samples, seq_len), dtype=torch.long)
+    Y = torch.zeros((num_samples, seq_len), dtype=torch.long)
+    
+    for i in range(num_samples):
+        seq = [random.randint(0, vocab_size - 1) for _ in range(seq_len)]
+        X[i] = torch.tensor(seq)
+        Y[i] = torch.tensor(list(reversed(seq)))
+        
+    return X, Y
+
+def generate_bracket_matcher_dataset(num_samples=10000, max_seq_len=8):
+    """
+    Expert 3: Dyck Language (Hierarchical/Tree Logic)
+    Inputs: Sequence of brackets. 0 = '(', 1 = ')', 2 = PAD.
+    Output: 1 if balanced, 0 if unbalanced.
+    """
+    X = torch.full((num_samples, max_seq_len), 2, dtype=torch.long) # fill with PAD (2)
+    Y = torch.zeros((num_samples,), dtype=torch.long)
+    
+    def is_balanced(seq):
         count = 0
-        for char in s:
+        for char in seq:
             if char == 0: count += 1
             elif char == 1: count -= 1
             if count < 0: return False
         return count == 0
+
+    for i in range(num_samples):
+        # Decide length of this sequence (even numbers only)
+        seq_len = random.choice([2, 4, 6, 8])
         
-    for _ in range(num_samples):
-        length = random.randint(2, max_len)
-        if length % 2 != 0: length += 1 # keep it even
-        
-        # 50% chance of generating a perfectly balanced string
         if random.random() > 0.5:
-            seq = [0] * (length // 2) + [1] * (length // 2)
+            # Generate perfectly balanced
+            seq = [0] * (seq_len // 2) + [1] * (seq_len // 2)
             random.shuffle(seq)
-            # Brute force rejection sampling to ensure it's actually balanced
             while not is_balanced(seq):
                 random.shuffle(seq)
         else:
-            # 50% chance of random garbage
-            seq = [random.randint(0, 1) for _ in range(length)]
+            # Generate random (likely unbalanced)
+            seq = [random.randint(0, 1) for _ in range(seq_len)]
             
-        label = 1 if is_balanced(seq) else 0
+        X[i, :seq_len] = torch.tensor(seq)
+        Y[i] = 1 if is_balanced(seq) else 0
         
-        # Pad sequence to max_len with 2s
-        seq = seq + [2] * (max_len - len(seq))
-        data.append(seq)
-        labels.append(label)
-        
-    return ToyDataset(data, labels), 3
+    return X, Y
