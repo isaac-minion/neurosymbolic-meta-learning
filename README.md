@@ -21,3 +21,10 @@ We test the Apprentice's learning efficiency under three distinct semantic parad
 3. **Adversarial Semantics:** "Mixing 21 drops of Reagent A with 4 drops of B yields a stable compound of valence 1." (The LLM confidently hallucinates an `Organic_Chemistry` route; the Math Engine proves it wrong, culls the connection, and mutates its way to the `Clock` expert).
 
 We posit this hybrid approach bridges the gap between massive, dumb computational interpolation and elegant, structurally rigorous extrapolation.
+
+## Our Delta from the State-of-the-Art
+To summarize our specific departure from the current industry standard:
+1. We are rejecting the dense MoE "soft-routing" paradigm that dominates industry GPUs.
+2. We are replacing it with a sparse, discrete, tree-based routing paradigm (HMoE / PNN).
+3. We are solving the discrete routing gradient failure by using an LLM for $O(1)$ semantic zero-shot routing.
+4. We are solving the LLM's inability to extrapolate beyond human knowledge by falling back to evolutionary graph-search and structural isomorphism testing via lateral connections.
