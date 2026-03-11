@@ -1,77 +1,101 @@
 import torch
 import random
+from torch.utils.data import Dataset, DataLoader
 
-def generate_modulo_math_dataset(num_samples=10000, mod_base=12):
+class ToyDataset(Dataset):
+    def __init__(self, data, labels):
+        self.data = torch.tensor(data, dtype=torch.long)
+        self.labels = torch.tensor(labels, dtype=torch.long)
+        
+    def __len__(self):
+        return len(self.data)
+        
+    def __getitem__(self, idx):
+        return self.data[idx], self.labels[idx]
+
+def generate_modulo_math(num_samples=10000, modulo=12):
     """
-    Generates synthetic data for Modular Arithmetic.
-    Task: (A + B) % mod_base
-    Format: [A, B, A+B%mod_base]
+    Expert 1: Modulo Arithmetic (Clock Math)
+    Inputs: [A, B] -> Output: (A + B) % 12
+    Vocabulary: 0-11
     """
-    X = []
-    Y = []
+    data = []
+    labels = []
     for _ in range(num_samples):
-        a = random.randint(0, mod_base - 1)
-        b = random.randint(0, mod_base - 1)
-        ans = (a + b) % mod_base
-        X.append([a, b])
-        Y.append(ans)
-    
-    return torch.tensor(X, dtype=torch.long), torch.tensor(Y, dtype=torch.long)
+        a = random.randint(0, modulo - 1)
+        b = random.randint(0, modulo - 1)
+        data.append([a, b])
+        labels.append((a + b) % modulo)
+    return ToyDataset(data, labels), modulo
 
-def generate_sequence_reversal_dataset(num_samples=10000, seq_len=5, vocab_size=20):
+def generate_caesar_cipher(num_samples=10000):
     """
-    Generates synthetic data for Spatial Routing (Sequence Reversal).
-    Task: Reverse a sequence of integers.
-    Format: X = [1, 5, 2, 9, 3], Y = [3, 9, 2, 5, 1]
+    Expert 2: Caesar Cipher
+    Inputs: [Letter_Idx, Shift] -> Output: (Letter_Idx + Shift) % 26
+    Vocabulary: 0-25 (letters) + 0-25 (shifts)
     """
-    X = []
-    Y = []
+    data = []
+    labels = []
+    for _ in range(num_samples):
+        letter = random.randint(0, 25)
+        shift = random.randint(0, 25)
+        data.append([letter, shift])
+        labels.append((letter + shift) % 26)
+    return ToyDataset(data, labels), 26
+
+def generate_sequence_reversal(num_samples=10000, seq_len=5, vocab_size=10):
+    """
+    Expert 3: Sequence Reversal
+    Inputs: [n1, n2, n3, n4, n5] -> Output is evaluating the last token of the reversed sequence (n1)
+    (We simplify this to just predicting the 1st element of the input sequence to keep the 
+    architecture of predicting a single label standard across our experts)
+    """
+    data = []
+    labels = []
     for _ in range(num_samples):
         seq = [random.randint(0, vocab_size - 1) for _ in range(seq_len)]
-        X.append(seq)
-        Y.append(list(reversed(seq)))
-        
-    return torch.tensor(X, dtype=torch.long), torch.tensor(Y, dtype=torch.long)
+        data.append(seq)
+        labels.append(seq[0]) # The last token of a reversed sequence is the first token
+    return ToyDataset(data, labels), vocab_size
 
-def generate_bracket_matcher_dataset(num_samples=10000, max_pairs=4):
+def generate_bracket_matcher(num_samples=10000, max_len=8):
     """
-    Generates synthetic data for Logic/Hierarchy (Bracket Matching).
-    Vocab: 0 for '(', 1 for ')', 2 for PAD
-    Task: Output 1 if balanced, 0 if unbalanced.
-    Returns: X (padded sequences), Y (0 or 1 labels)
+    Expert 4: Dyck Language (Bracket Matching)
+    Inputs: Sequence of 0s '(' and 1s ')' padded with 2s.
+    Output: 1 if balanced, 0 if unbalanced.
+    Vocabulary: 0, 1, 2 (padding)
     """
-    X = []
-    Y = []
-    max_len = max_pairs * 2
+    data = []
+    labels = []
     
+    def is_balanced(s):
+        count = 0
+        for char in s:
+            if char == 0: count += 1
+            elif char == 1: count -= 1
+            if count < 0: return False
+        return count == 0
+        
     for _ in range(num_samples):
-        # 50% chance of balanced vs unbalanced
-        is_balanced = random.choice([True, False])
+        length = random.randint(2, max_len)
+        if length % 2 != 0: length += 1 # keep it even
         
-        if is_balanced:
-            # Generate a perfectly balanced Dyck path
-            seq = []
-            open_count = 0
-            for _ in range(max_len):
-                if open_count == 0:
-                    seq.append(0) # Must open
-                    open_count += 1
-                elif open_count == (max_len - len(seq)):
-                    seq.append(1) # Must close out the rest
-                    open_count -= 1
-                else:
-                    if random.choice([True, False]):
-                        seq.append(0)
-                        open_count += 1
-                    else:
-                        seq.append(1)
-                        open_count -= 1
-            Y.append(1)
+        # 50% chance of generating a perfectly balanced string
+        if random.random() > 0.5:
+            seq = [0] * (length // 2) + [1] * (length // 2)
+            random.shuffle(seq)
+            # Brute force rejection sampling to ensure it's actually balanced
+            while not is_balanced(seq):
+                random.shuffle(seq)
         else:
-            # Generate a purely random path (likely unbalanced)
-            seq = [random.choice([0, 1]) for _ in range(max_len)]
-            Y.append(0)
+            # 50% chance of random garbage
+            seq = [random.randint(0, 1) for _ in range(length)]
             
-        X.append(seq)
+        label = 1 if is_balanced(seq) else 0
         
-    return torch.tensor(X, dtype=torch.long), torch.tensor(Y, dtype=torch.long)
+        # Pad sequence to max_len with 2s
+        seq = seq + [2] * (max_len - len(seq))
+        data.append(seq)
+        labels.append(label)
+        
+    return ToyDataset(data, labels), 3
