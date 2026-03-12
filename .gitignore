@@ -1,3 +1,6 @@
 venv/
 weights/
 __pycache__/
+primitive_model_project/.venv/
+primitive_model_project/pytorch/
+.venv/

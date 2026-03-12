@@ -1,12 +1,7 @@
 import torch
 import random
 
-def generate_modulo_math_dataset(num_samples=10000, mod_base=12):
-    """
-    Expert 1: Modulo Arithmetic (e.g., Clock Math)
-    Inputs: [A, B] -> Output: (A + B) % mod_base
-    Returns X (inputs), Y (labels)
-    """
+def generate_modulo_math_dataset(num_samples=10000, mod_base=12, split_ratio=0.8):
     X = torch.zeros((num_samples, 2), dtype=torch.long)
     Y = torch.zeros((num_samples,), dtype=torch.long)
     
@@ -17,13 +12,10 @@ def generate_modulo_math_dataset(num_samples=10000, mod_base=12):
         X[i, 1] = b
         Y[i] = (a + b) % mod_base
         
-    return X, Y
+    split_idx = int(num_samples * split_ratio)
+    return X[:split_idx], Y[:split_idx], X[split_idx:], Y[split_idx:]
 
-def generate_sequence_reversal_dataset(num_samples=10000, seq_len=5, vocab_size=20):
-    """
-    Expert 2: Sequence Reversal (Spatial/Positional Logic)
-    Inputs: [a, b, c, d, e] -> Output: [e, d, c, b, a]
-    """
+def generate_sequence_reversal_dataset(num_samples=10000, seq_len=5, vocab_size=20, split_ratio=0.8):
     X = torch.zeros((num_samples, seq_len), dtype=torch.long)
     Y = torch.zeros((num_samples, seq_len), dtype=torch.long)
     
@@ -32,14 +24,10 @@ def generate_sequence_reversal_dataset(num_samples=10000, seq_len=5, vocab_size=
         X[i] = torch.tensor(seq)
         Y[i] = torch.tensor(list(reversed(seq)))
         
-    return X, Y
+    split_idx = int(num_samples * split_ratio)
+    return X[:split_idx], Y[:split_idx], X[split_idx:], Y[split_idx:]
 
-def generate_bracket_matcher_dataset(num_samples=10000, max_seq_len=8):
-    """
-    Expert 3: Dyck Language (Hierarchical/Tree Logic)
-    Inputs: Sequence of brackets. 0 = '(', 1 = ')', 2 = PAD.
-    Output: 1 if balanced, 0 if unbalanced.
-    """
+def generate_bracket_matcher_dataset(num_samples=10000, max_seq_len=8, split_ratio=0.8):
     X = torch.full((num_samples, max_seq_len), 2, dtype=torch.long) # fill with PAD (2)
     Y = torch.zeros((num_samples,), dtype=torch.long)
     
@@ -52,20 +40,18 @@ def generate_bracket_matcher_dataset(num_samples=10000, max_seq_len=8):
         return count == 0
 
     for i in range(num_samples):
-        # Decide length of this sequence (even numbers only)
         seq_len = random.choice([2, 4, 6, 8])
         
         if random.random() > 0.5:
-            # Generate perfectly balanced
             seq = [0] * (seq_len // 2) + [1] * (seq_len // 2)
             random.shuffle(seq)
             while not is_balanced(seq):
                 random.shuffle(seq)
         else:
-            # Generate random (likely unbalanced)
             seq = [random.randint(0, 1) for _ in range(seq_len)]
             
         X[i, :seq_len] = torch.tensor(seq)
         Y[i] = 1 if is_balanced(seq) else 0
         
-    return X, Y
+    split_idx = int(num_samples * split_ratio)
+    return X[:split_idx], Y[:split_idx], X[split_idx:], Y[split_idx:]

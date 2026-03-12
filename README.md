@@ -28,3 +28,10 @@ To summarize our specific departure from the current industry standard:
 2. We are replacing it with a sparse, discrete, tree-based routing paradigm (HMoE / PNN).
 3. We are solving the discrete routing gradient failure by using an LLM for $O(1)$ semantic zero-shot routing.
 4. We are solving the LLM's inability to extrapolate beyond human knowledge by falling back to evolutionary graph-search and structural isomorphism testing via lateral connections.
+
+## Phase 1 Training on Modal AI
+In order to scale up the training of our four expert models (Modulo Math Base 12, Modulo Math Base 7, Sequence Reversal, and Bracket Matcher), we parallelized the process using the Modal AI platform. Separate, non-overlapping training and testing datasets were created to track both training and validation losses. The training tasks were dispatched across separate serverless containers using Modal's `.map()` functionality, and the resulting weights were saved to a Modal Network File System.
+
+Below are the training and validation loss curves for the four primitive experts, demonstrating their grokking behavior and generalization capabilities.
+
+![Phase 1 Expert Loss Curves](phase1_primitives/training_results/all_experts_loss_curves.png)
